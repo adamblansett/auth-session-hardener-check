@@ -1,4 +1,5 @@
 import { AUTH_RULES, evaluateAllAuthRules } from './rules.js';
+export { formatAuthAuditSarif, type SarifFormatOptions } from './sarif.js';
 import type {
   AuthAuditReport,
   AuthSecurityConfig,

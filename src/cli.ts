@@ -8,6 +8,8 @@ import {
   formatAuthAuditJson,
   formatAuthAuditMarkdown,
 } from './auditor.js';
+import { parseEnvToAuthConfig } from './env.js';
+import { formatAuthAuditSarif } from './sarif.js';
 import type { AuthAuditReport, AuthSecurityConfig, Severity } from './types.js';
 
 export interface CliIo {
@@ -16,13 +18,15 @@ export interface CliIo {
   cwd?: string;
 }
 
-type OutputFormat = 'markdown' | 'json';
+type OutputFormat = 'markdown' | 'json' | 'sarif';
 type FailOnSeverity = Extract<Severity, 'critical' | 'high' | 'medium'>;
+type CliCommand = 'check' | 'check-env';
 
 const CLI_VERSION = '0.1.0';
 
 const USAGE = `Usage:
-  auth-hardener check <config.json> [--format markdown|json] [--fail-on critical|high|medium]
+  auth-hardener check <config.json> [--format markdown|json|sarif] [--fail-on critical|high|medium]
+  auth-hardener check-env <envFile> [--format markdown|json|sarif] [--fail-on critical|high|medium]
   auth-hardener --help
   auth-hardener --version`;
 
@@ -39,7 +43,7 @@ function defaultIo(): CliIo {
 }
 
 function isOutputFormat(value: string): value is OutputFormat {
-  return value === 'markdown' || value === 'json';
+  return value === 'markdown' || value === 'json' || value === 'sarif';
 }
 
 function isFailOnSeverity(value: string): value is FailOnSeverity {
@@ -67,6 +71,105 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+interface ParsedCommandArgs {
+  targetPath: string;
+  format: OutputFormat;
+  failOn: FailOnSeverity | undefined;
+}
+
+function parseCommandArgs(
+  command: CliCommand,
+  args: readonly string[],
+  io: CliIo,
+): ParsedCommandArgs | undefined {
+  let targetPath: string | undefined;
+  let format: OutputFormat = 'markdown';
+  let failOn: FailOnSeverity | undefined;
+
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i] ?? '';
+    if (arg === '--format') {
+      const next = args[i + 1];
+      if (!next || !isOutputFormat(next)) {
+        io.stderr(
+          `Invalid --format value "${next ?? ''}". Expected "markdown", "json", or "sarif".\n`,
+        );
+        return undefined;
+      }
+      format = next;
+      i += 1;
+      continue;
+    }
+    if (arg.startsWith('--format=')) {
+      const val = arg.slice('--format='.length);
+      if (!isOutputFormat(val)) {
+        io.stderr(
+          `Invalid --format value "${val}". Expected "markdown", "json", or "sarif".\n`,
+        );
+        return undefined;
+      }
+      format = val;
+      continue;
+    }
+    if (arg === '--fail-on') {
+      const next = args[i + 1];
+      if (!next || !isFailOnSeverity(next)) {
+        io.stderr(
+          `Invalid --fail-on value "${next ?? ''}". Expected "critical", "high", or "medium".\n`,
+        );
+        return undefined;
+      }
+      failOn = next;
+      i += 1;
+      continue;
+    }
+    if (arg.startsWith('--fail-on=')) {
+      const val = arg.slice('--fail-on='.length);
+      if (!isFailOnSeverity(val)) {
+        io.stderr(
+          `Invalid --fail-on value "${val}". Expected "critical", "high", or "medium".\n`,
+        );
+        return undefined;
+      }
+      failOn = val;
+      continue;
+    }
+    if (arg.startsWith('-')) {
+      io.stderr(`Unknown option: "${arg}".\n${USAGE}\n`);
+      return undefined;
+    }
+    if (targetPath !== undefined) {
+      io.stderr(`Unexpected positional argument: "${arg}".\n${USAGE}\n`);
+      return undefined;
+    }
+    targetPath = arg;
+  }
+
+  if (!targetPath) {
+    const label = command === 'check' ? '<config.json>' : '<envFile>';
+    io.stderr(`Missing required ${label} argument.\n${USAGE}\n`);
+    return undefined;
+  }
+
+  return { targetPath, format, failOn };
+}
+
+function renderReport(
+  report: AuthAuditReport,
+  format: OutputFormat,
+  targetPath: string,
+): string {
+  if (format === 'json') {
+    return formatAuthAuditJson(report);
+  }
+  if (format === 'sarif') {
+    return formatAuthAuditSarif(report, {
+      targetUri: targetPath.replaceAll('\\', '/'),
+    });
+  }
+  return formatAuthAuditMarkdown(report);
+}
+
 export async function runCli(
   argv: readonly string[],
   io: CliIo = defaultIo(),
@@ -82,108 +185,51 @@ export async function runCli(
   }
 
   const command = argv[0];
-  if (command !== 'check') {
+  if (command !== 'check' && command !== 'check-env') {
     io.stderr(`Unknown command: "${command ?? ''}".\n${USAGE}\n`);
     return 2;
   }
 
-  let configPath: string | undefined;
-  let format: OutputFormat = 'markdown';
-  let failOn: FailOnSeverity | undefined;
-
-  for (let i = 1; i < argv.length; i += 1) {
-    const arg = argv[i] ?? '';
-    if (arg === '--format') {
-      const next = argv[i + 1];
-      if (!next || !isOutputFormat(next)) {
-        io.stderr(
-          `Invalid --format value "${next ?? ''}". Expected "markdown" or "json".\n`,
-        );
-        return 2;
-      }
-      format = next;
-      i += 1;
-      continue;
-    }
-    if (arg.startsWith('--format=')) {
-      const val = arg.slice('--format='.length);
-      if (!isOutputFormat(val)) {
-        io.stderr(
-          `Invalid --format value "${val}". Expected "markdown" or "json".\n`,
-        );
-        return 2;
-      }
-      format = val;
-      continue;
-    }
-    if (arg === '--fail-on') {
-      const next = argv[i + 1];
-      if (!next || !isFailOnSeverity(next)) {
-        io.stderr(
-          `Invalid --fail-on value "${next ?? ''}". Expected "critical", "high", or "medium".\n`,
-        );
-        return 2;
-      }
-      failOn = next;
-      i += 1;
-      continue;
-    }
-    if (arg.startsWith('--fail-on=')) {
-      const val = arg.slice('--fail-on='.length);
-      if (!isFailOnSeverity(val)) {
-        io.stderr(
-          `Invalid --fail-on value "${val}". Expected "critical", "high", or "medium".\n`,
-        );
-        return 2;
-      }
-      failOn = val;
-      continue;
-    }
-    if (arg.startsWith('-')) {
-      io.stderr(`Unknown option: "${arg}".\n${USAGE}\n`);
-      return 2;
-    }
-    if (configPath !== undefined) {
-      io.stderr(`Unexpected positional argument: "${arg}".\n${USAGE}\n`);
-      return 2;
-    }
-    configPath = arg;
-  }
-
-  if (!configPath) {
-    io.stderr(`Missing required <config.json> argument.\n${USAGE}\n`);
+  const parsedArgs = parseCommandArgs(command, argv.slice(1), io);
+  if (!parsedArgs) {
     return 2;
   }
 
-  const resolvedPath = path.resolve(io.cwd ?? process.cwd(), configPath);
+  const { targetPath, format, failOn } = parsedArgs;
+  const resolvedPath = path.resolve(io.cwd ?? process.cwd(), targetPath);
+
   let rawContent: string;
   try {
     rawContent = await readFile(resolvedPath, 'utf8');
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
-    io.stderr(`Failed to read config file "${resolvedPath}": ${msg}\n`);
+    const kindLabel = command === 'check' ? 'config' : 'env';
+    io.stderr(`Failed to read ${kindLabel} file "${resolvedPath}": ${msg}\n`);
     return 2;
   }
 
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(rawContent);
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    io.stderr(`Invalid JSON in "${resolvedPath}": ${msg}\n`);
-    return 2;
+  let config: AuthSecurityConfig;
+  if (command === 'check') {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawContent);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      io.stderr(`Invalid JSON in "${resolvedPath}": ${msg}\n`);
+      return 2;
+    }
+
+    if (!isPlainObject(parsed)) {
+      io.stderr(`Config root in "${resolvedPath}" must be a JSON object.\n`);
+      return 2;
+    }
+    config = parsed as AuthSecurityConfig;
+  } else {
+    config = parseEnvToAuthConfig(rawContent);
   }
 
-  if (!isPlainObject(parsed)) {
-    io.stderr(`Config root in "${resolvedPath}" must be a JSON object.\n`);
-    return 2;
-  }
-
-  const report = auditAuthConfig(parsed as AuthSecurityConfig);
-  const rendered =
-    format === 'json'
-      ? formatAuthAuditJson(report)
-      : formatAuthAuditMarkdown(report);
+  const report = auditAuthConfig(config);
+  const rendered = renderReport(report, format, targetPath);
   io.stdout(`${rendered}\n`);
 
   return shouldFail(report, failOn) ? 1 : 0;

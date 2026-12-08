@@ -3,6 +3,8 @@ export {
   formatAuthAuditJson,
   formatAuthAuditMarkdown,
 } from './auditor.js';
+export { parseEnvToAuthConfig } from './env.js';
+export { formatAuthAuditSarif, type SarifFormatOptions } from './sarif.js';
 export {
   AUTH_RULES,
   evaluateAllAuthRules,

@@ -7,11 +7,17 @@ Zero-dependency security posture auditor and CLI (`auth-hardener`) for JWT, sess
 ### CLI Usage
 
 ```bash
-# Audit an auth configuration file in Markdown format
+# Audit a JSON auth configuration file in Markdown format
 npx @adamblansett/auth-session-hardener-check check fixtures/hardened-auth.json --fail-on high
 
 # Output JSON for CI pipelines
 npx @adamblansett/auth-session-hardener-check check fixtures/insecure-auth.json --format json --fail-on critical
+
+# Audit a .env file directly
+npx @adamblansett/auth-session-hardener-check check-env fixtures/.env.hardened --fail-on high
+
+# Output SARIF 2.1.0 for GitHub Code Scanning
+npx @adamblansett/auth-session-hardener-check check-env fixtures/.env.insecure --format sarif > auth-audit.sarif
 ```
 
 Exit codes:
@@ -19,13 +25,45 @@ Exit codes:
 - `1`: One or more findings met or exceeded `--fail-on` (`critical`, `high`, or `medium`).
 - `2`: Invalid CLI arguments, missing file, or invalid JSON config.
 
+### GitHub Code Scanning (SARIF 2.1.0)
+
+Upload SARIF findings directly to GitHub Security -> Code Scanning alerts:
+
+```yaml
+name: Auth Hardening Audit
+
+on: [push, pull_request]
+
+permissions:
+  security-events: write
+
+jobs:
+  auth-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run auth-hardener SARIF scan
+        run: |
+          npx @adamblansett/auth-session-hardener-check check-env .env.production \
+            --format sarif > auth-hardener.sarif
+      - name: Upload SARIF to GitHub Code Scanning
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: auth-hardener.sarif
+```
+
 ### Programmatic API
 
 ```ts
 import {
   auditAuthConfig,
-  formatAuthAuditMarkdown,
   formatAuthAuditJson,
+  formatAuthAuditMarkdown,
+  formatAuthAuditSarif,
+  parseEnvToAuthConfig,
 } from '@adamblansett/auth-session-hardener-check';
 
 const report = auditAuthConfig({
@@ -69,7 +107,54 @@ const report = auditAuthConfig({
 
 console.log(report.postureScore, report.grade); // 100 'A'
 console.log(formatAuthAuditMarkdown(report));
+console.log(formatAuthAuditSarif(report, { targetUri: 'config/auth.json' }));
+
+// Or parse a .env snippet directly:
+const envConfig = parseEnvToAuthConfig(`
+NODE_ENV=production
+HTTPS_ENFORCED=true
+JWT_ALG=ES256
+JWT_TTL_SECONDS=900
+JWT_ISSUER=https://auth.example.com
+JWT_AUDIENCE=https://api.example.com
+SESSION_HTTP_ONLY=true
+SESSION_SECURE_COOKIE=true
+SESSION_SAME_SITE=Lax
+CORS_ALLOWED_ORIGINS=https://app.example.com
+CORS_ALLOW_CREDENTIALS=true
+OAUTH_REQUIRE_PKCE=true
+OAUTH_REQUIRE_STATE=true
+OAUTH_REDIRECT_URIS=https://app.example.com/auth/callback
+AUTH_RATE_LIMIT_ENABLED=true
+REFRESH_ROTATION_ENABLED=true
+REFRESH_JTI_REPLAY_PROTECTION=true
+`);
+const envReport = auditAuthConfig(envConfig);
+console.log(envReport.grade); // 'A'
 ```
+
+## Supported `.env` Keys (`check-env` / `parseEnvToAuthConfig`)
+
+| Env Key | Mapped `AuthSecurityConfig` Field |
+| :--- | :--- |
+| `NODE_ENV` / `APP_ENV` / `AUTH_ENV` | `environment` |
+| `HTTPS_ENFORCED` | `httpsEnforced` |
+| `JWT_ALG` | `jwt.algorithm` |
+| `JWT_SECRET` / `JWT_SECRET_LENGTH` | `jwt.secret` / `jwt.secretLength` |
+| `JWT_TTL_SECONDS` | `jwt.accessTokenTtlSeconds` |
+| `JWT_REQUIRE_EXP` | `jwt.requireExp` |
+| `JWT_ISSUER` / `JWT_AUDIENCE` | `jwt.issuer` / `jwt.audience` |
+| `JWT_VALIDATE_ISSUER` / `JWT_VALIDATE_AUDIENCE` | `jwt.validateIssuer` / `jwt.validateAudience` |
+| `SESSION_HTTP_ONLY` | `cookie.httpOnly` |
+| `SESSION_SECURE_COOKIE` | `cookie.secure` |
+| `SESSION_SAME_SITE` | `cookie.sameSite` |
+| `CORS_ALLOWED_ORIGINS` | `cors.allowedOrigins` (comma-separated) |
+| `CORS_ALLOW_CREDENTIALS` / `CORS_REFLECT_ORIGIN` | `cors.allowCredentials` / `cors.reflectOrigin` |
+| `OAUTH_REQUIRE_PKCE` / `OAUTH_ALLOW_IMPLICIT_FLOW` | `oauth.requirePkce` / `oauth.allowImplicitFlow` |
+| `OAUTH_GRANT_TYPES` / `OAUTH_RESPONSE_TYPES` | `oauth.grantTypes` / `oauth.responseTypes` |
+| `OAUTH_REQUIRE_STATE` / `OAUTH_REDIRECT_URIS` | `oauth.requireState` / `oauth.redirectUris` |
+| `AUTH_RATE_LIMIT_ENABLED` | `rateLimit.enabled` (+ `login`, `token`, `refresh`) |
+| `REFRESH_ROTATION_ENABLED` / `REFRESH_JTI_REPLAY_PROTECTION` | `refreshToken.rotationEnabled` / `refreshToken.jtiReplayProtection` |
 
 ## Security Rules (`AUTH-001` .. `AUTH-012`)
 
