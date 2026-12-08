@@ -1,0 +1,44 @@
+{
+  "environment": "production",
+  "httpsEnforced": true,
+  "jwt": {
+    "algorithm": "ES256",
+    "accessTokenTtlSeconds": 900,
+    "requireExp": true,
+    "issuer": "https://auth.example.com",
+    "audience": "https://api.example.com",
+    "validateIssuer": true,
+    "validateAudience": true
+  },
+  "cookie": {
+    "httpOnly": true,
+    "secure": true,
+    "sameSite": "Lax"
+  },
+  "cors": {
+    "allowedOrigins": ["https://app.example.com"],
+    "allowCredentials": true,
+    "reflectOrigin": false
+  },
+  "oauth": {
+    "requirePkce": true,
+    "allowImplicitFlow": false,
+    "grantTypes": ["authorization_code", "refresh_token"],
+    "responseTypes": ["code"],
+    "requireState": true,
+    "redirectUris": ["https://app.example.com/auth/callback"]
+  },
+  "rateLimit": {
+    "enabled": true,
+    "login": { "enabled": true, "maxRequests": 10, "windowSeconds": 60 },
+    "token": { "enabled": true, "maxRequests": 30, "windowSeconds": 60 },
+    "refresh": { "enabled": true, "maxRequests": 20, "windowSeconds": 60 }
+  },
+  "refreshToken": {
+    "enabled": true,
+    "rotationEnabled": true,
+    "jtiReplayProtection": true,
+    "reuseDetection": true,
+    "maxTtlSeconds": 604800
+  }
+}

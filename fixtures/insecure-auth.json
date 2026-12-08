@@ -1,0 +1,40 @@
+{
+  "environment": "production",
+  "httpsEnforced": false,
+  "jwt": {
+    "algorithm": "HS256",
+    "secret": "short-weak-secret",
+    "accessTokenTtlSeconds": 86400,
+    "validateIssuer": false,
+    "validateAudience": false
+  },
+  "cookie": {
+    "httpOnly": false,
+    "secure": false,
+    "sameSite": "None"
+  },
+  "cors": {
+    "allowedOrigins": ["*"],
+    "allowCredentials": true,
+    "reflectOrigin": true
+  },
+  "oauth": {
+    "requirePkce": false,
+    "allowImplicitFlow": true,
+    "grantTypes": ["implicit"],
+    "responseTypes": ["id_token token"],
+    "requireState": false,
+    "redirectUris": ["http://app.example.com/callback"]
+  },
+  "rateLimit": {
+    "enabled": false,
+    "login": false,
+    "token": false,
+    "refresh": false
+  },
+  "refreshToken": {
+    "enabled": true,
+    "rotationEnabled": false,
+    "jtiReplayProtection": false
+  }
+}
