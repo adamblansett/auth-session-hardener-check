@@ -22,7 +22,7 @@ type OutputFormat = 'markdown' | 'json' | 'sarif';
 type FailOnSeverity = Extract<Severity, 'critical' | 'high' | 'medium'>;
 type CliCommand = 'check' | 'check-env';
 
-const CLI_VERSION = '0.1.0';
+const CLI_VERSION = '0.2.0';
 
 const USAGE = `Usage:
   auth-hardener check <config.json> [--format markdown|json|sarif] [--fail-on critical|high|medium]
