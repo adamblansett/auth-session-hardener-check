@@ -85,7 +85,7 @@ interface SarifLog {
 
 const SARIF_SCHEMA_URI = 'https://json.schemastore.org/sarif-2.1.0.json';
 const TOOL_NAME = '@adamblansett/auth-session-hardener-check';
-const TOOL_VERSION = '0.1.0';
+const TOOL_VERSION = '0.2.0';
 const TOOL_INFO_URI = 'https://github.com/adamblansett/auth-session-hardener-check';
 const RULES_HELP_URI = `${TOOL_INFO_URI}#security-rules-auth-001--auth-012`;
 

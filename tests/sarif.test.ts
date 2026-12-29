@@ -74,7 +74,7 @@ describe('formatAuthAuditSarif', () => {
 
     const run = sarif.runs[0]!;
     expect(run.tool.driver.name).toBe('@adamblansett/auth-session-hardener-check');
-    expect(run.tool.driver.semanticVersion).toBe('0.1.0');
+    expect(run.tool.driver.semanticVersion).toBe('0.2.0');
     expect(run.tool.driver.rules).toHaveLength(12);
     expect(run.tool.driver.rules.map((r) => r.id)).toEqual(AUTH_RULES.map((r) => r.id));
     expect(run.invocations).toEqual([{ executionSuccessful: true }]);

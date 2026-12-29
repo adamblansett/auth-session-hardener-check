@@ -1,6 +1,6 @@
 {
   "name": "@adamblansett/auth-session-hardener-check",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Zero-dependency security posture auditor and CLI for JWT, session cookie, CORS, OAuth/OIDC, rate-limiting, and refresh token configurations.",
   "type": "module",
   "license": "MIT",

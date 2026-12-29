@@ -161,7 +161,7 @@ describe('runCli', () => {
 
     const versionCap = createCapturedIo();
     expect(await runCli(['--version'], versionCap.io)).toBe(0);
-    expect(versionCap.getStdout().trim()).toBe('0.1.0');
+    expect(versionCap.getStdout().trim()).toBe('0.2.0');
 
     const badCmdCap = createCapturedIo();
     expect(await runCli(['unknown'], badCmdCap.io)).toBe(2);
