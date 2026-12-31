@@ -2,6 +2,9 @@
 
 Zero-dependency security posture auditor and CLI (`auth-hardener`) for JWT, session cookie, CORS, OAuth/OIDC, endpoint rate-limiting, and refresh token configurations.
 
+> **Important Auth Security Disclaimer (Not a Security Audit or Compliance Certification):**
+> `auth-session-hardener-check` is an automated configuration auditing aid provided **"as is"**, without warranty of any kind, under the MIT License. Checks for JWT, cookie, CORS, OAuth/OIDC, and rate-limiting settings **do not guarantee complete vulnerability detection, regulatory compliance, or production readiness**; validate auth architecture with qualified security engineers before deployment.
+
 ## 60-Second Quickstart
 
 ### CLI Usage
